@@ -55,7 +55,7 @@ async function loadReviews(){
 //   function showReviews(reviews)
 //   async function startReviews()
 // ---------------------------------------------------------------
-function showReviews(reviews) {
+function showReviews(reviews) {   
   if(reviews.length === 0) {
     summary.textContent = ""
     reviewsBox.innerHTML = "<p> No reviews yet, please leave us one"
@@ -67,16 +67,50 @@ function showReviews(reviews) {
   })
   const average = (total / reviews.length).toFixed(1)
   summary.textContent = average + "out of 5 || " +reviews.length + "reviews"
-async function startReviews() {
+  let html = ""
+  reviews.forEach(function(review){
+    html+=`
+    <article class = "review">
+    <h3> ${clean(review.name)}</h3>
+    <span class = "stars" aria-label = "${review.rating} of 5 stars">
+    ${stars(review.rating)}</span>
+    <p> ${clean(review.date)}</p>
+    </article>`
+  })
+reviewsBox.innerHTML = html
+}
 
+async function startReviews(){
+  reviewsBox.innerHTML = "Loading...."
+  try {
+    const reviews = await loadReviews()
+    showReviews(reviews)
+  } catch (error) {
+    console.log(error)
+    reviewsBox.innerHTML = "<p>Cant load now</p>"
+
+  }
 }
-}
+
 
 // ---------------------------------------------------------------
 // STEP 3: POST one new review
 //   async function sendReview(review)
 // ---------------------------------------------------------------
+async function sendReview(review) {
+  const response =await fetch(API, {
+    method: "POST",
+    body: JSON.stringify(review)
+  })
+  if(!response.ok){
+    throw new Error("HTTP " + response.status)
+  }
 
+  const reply = await response.json()
+  if(reply.result !== "success") {
+    throw new Error(reply.message || "The sheet didnt save the review")
+  }
+}
 
 
 // ---------------------------------------------------------------
@@ -84,10 +118,43 @@ async function startReviews() {
 //   async function postReview(event)
 // ---------------------------------------------------------------
 
+async function postReview(event) {
+  event.preventDefault()
+
+  const review = {
+    name: document.getElementById("name").value.trim(),
+     rating: document.getElementById("rating").value,
+      comment: document.getElementById("comment").value.trim()
+  }
+  if(review.name === "" || review.comment === ""){
+    showMessage("Add your name and a review first", "Error")
+    return
+  }
+  if (review.rating === 0) {
+        showMessage("Add a valid rating")
+    return
+  }
+
+  submitButton.disabled = true
+  showMessage("Posting your review...", "")
+
+  try{
+    await sendReview(review)
+    showMessage ("Thanks for the review")
+    form.reset()
+    await startReviews()
+  }
+  catch(error) {
+console.log(error)
+showMessage("Something went wrong. Your review did not post")
+  }
+  submitButton.disabled = false
+}
+
 
 
 // ---------------------------------------------------------------
 // Start it up (uncomment as we finish each step)
 // ---------------------------------------------------------------
 startReviews();
-// form.addEventListener("submit", postReview);
+form.addEventListener("submit", postReview);
